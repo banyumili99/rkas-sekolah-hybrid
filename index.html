@@ -1,0 +1,1399 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RKAS Sekolah Hybrid & Asisten AI</title>
+  <meta name="theme-color" content="#1d4ed8" />
+  <link rel="manifest" href="manifest.json" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    .angka-rapi {
+      font-variant-numeric: tabular-nums;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 min-h-screen antialiased">
+  <!-- Notifikasi Toast / Alert Global -->
+  <div id="wadahNotifikasi" class="fixed top-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full px-4 sm:px-0 pointer-events-none"></div>
+
+  <!-- LAYAR LOGIN -->
+  <section id="layarLogin" class="min-h-screen flex items-center justify-center p-4">
+    <div class="w-full max-w-md bg-white border border-slate-200 rounded-2xl shadow-sm p-6 sm:p-8">
+      <div class="mb-6">
+        <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-200">
+          RKAS Hybrid PWA + AI
+        </span>
+        <h1 class="text-2xl font-semibold text-slate-900 mt-3">Masuk ke Sistem RKAS</h1>
+        <p class="text-sm text-slate-600 mt-1">
+          Kelola anggaran, pantau realisasi offline/online, dan gunakan asisten keputusan strategis.
+        </p>
+      </div>
+
+      <form id="formLogin" class="space-y-4">
+        <div>
+          <label for="urlApi" class="block text-sm font-medium text-slate-700 mb-1">
+            URL Web App Google Apps Script
+          </label>
+          <input
+            id="urlApi"
+            type="url"
+            required
+            placeholder="https://script.google.com/macros/s/.../exec"
+            class="w-full min-h-[44px] px-3.5 py-2.5 rounded-lg border border-slate-300 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600"
+          />
+          <p class="text-xs text-slate-500 mt-1">Tersimpan otomatis di perangkat ini untuk koneksi berikutnya.</p>
+        </div>
+
+        <div>
+          <label for="emailPengguna" class="block text-sm font-medium text-slate-700 mb-1">
+            Email Akun Sekolah
+          </label>
+          <input
+            id="emailPengguna"
+            type="email"
+            required
+            placeholder="bendahara@sekolah.sch.id"
+            class="w-full min-h-[44px] px-3.5 py-2.5 rounded-lg border border-slate-300 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600"
+          />
+        </div>
+
+        <div>
+          <label for="sandiPengguna" class="block text-sm font-medium text-slate-700 mb-1">
+            Kata Sandi
+          </label>
+          <input
+            id="sandiPengguna"
+            type="password"
+            required
+            placeholder="Masukkan kata sandi"
+            class="w-full min-h-[44px] px-3.5 py-2.5 rounded-lg border border-slate-300 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600"
+          />
+        </div>
+
+        <div>
+          <label for="pinLokal" class="block text-sm font-medium text-slate-700 mb-1">
+            PIN Keamanan Cache Offline (Minimal 4 Karakter)
+          </label>
+          <input
+            id="pinLokal"
+            type="password"
+            minlength="4"
+            required
+            placeholder="Contoh: 2026"
+            class="w-full min-h-[44px] px-3.5 py-2.5 rounded-lg border border-slate-300 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600"
+          />
+          <p class="text-xs text-slate-500 mt-1">Dipakai untuk mengacak/mengamankan data cache offline di browser.</p>
+        </div>
+
+        <button
+          id="tombolLogin"
+          type="submit"
+          class="w-full min-h-[44px] bg-blue-700 hover:bg-blue-800 disabled:bg-slate-400 text-white font-semibold text-sm rounded-lg transition cursor-pointer"
+        >
+          Masuk ke Aplikasi
+        </button>
+      </form>
+    </div>
+  </section>
+
+  <!-- LAYAR UTAMA APLIKASI -->
+  <div id="aplikasiUtama" class="hidden min-h-screen flex flex-col">
+    <!-- HEADER ATAS -->
+    <header class="sticky top-0 z-30 bg-white border-b border-slate-200">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 min-h-[64px] py-2 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <button
+            id="tombolMenuMobile"
+            type="button"
+            aria-label="Buka navigasi"
+            class="lg:hidden min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-100"
+          >
+            ☰
+          </button>
+          <div>
+            <h1 class="text-lg sm:text-xl font-semibold text-slate-900 leading-tight">RKAS Sekolah Hybrid</h1>
+            <p id="infoPenggunaAktif" class="text-xs text-slate-600">Memuat profil...</p>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <span
+            id="badgeKoneksi"
+            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold border bg-emerald-50 text-emerald-800 border-emerald-200"
+          >
+            <span id="titikKoneksi" class="w-2 h-2 rounded-full bg-emerald-600"></span>
+            <span id="teksKoneksi">Online</span>
+          </span>
+
+          <button
+            id="tombolSinkronkan"
+            type="button"
+            class="min-h-[44px] px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold bg-amber-600 hover:bg-amber-700 disabled:bg-slate-300 disabled:text-slate-600 text-white transition cursor-pointer"
+          >
+            Sinkronkan (<span id="jumlahAntrean" class="angka-rapi">0</span>)
+          </button>
+
+          <button
+            id="tombolKeluar"
+            type="button"
+            class="min-h-[44px] px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 transition cursor-pointer"
+          >
+            Keluar
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- KONTAINER KONTEN + NAVIGASI -->
+    <div class="max-w-7xl w-full mx-auto flex-1 flex flex-col lg:flex-row gap-6 px-4 sm:px-6 py-6">
+      <!-- SIDEBAR / NAVIGASI -->
+      <aside id="panelNavigasi" class="w-full lg:w-60 shrink-0">
+        <nav aria-label="Menu Utama" class="bg-white border border-slate-200 rounded-xl p-2 flex lg:flex-col gap-1 overflow-x-auto">
+          <button data-tab="ringkasan" class="tab-nav min-h-[44px] px-3.5 py-2 rounded-lg text-sm font-semibold text-left whitespace-nowrap bg-blue-700 text-white">
+            Dashboard & Alur
+          </button>
+          <button data-tab="rencana" class="tab-nav min-h-[44px] px-3.5 py-2 rounded-lg text-sm font-medium text-left whitespace-nowrap text-slate-700 hover:bg-slate-100">
+            Rencana RKAS
+          </button>
+          <button data-tab="realisasi" class="tab-nav min-h-[44px] px-3.5 py-2 rounded-lg text-sm font-medium text-left whitespace-nowrap text-slate-700 hover:bg-slate-100">
+            Realisasi Belanja
+          </button>
+          <button data-tab="ai" class="tab-nav min-h-[44px] px-3.5 py-2 rounded-lg text-sm font-medium text-left whitespace-nowrap text-slate-700 hover:bg-slate-100">
+            Asisten AI Strategis
+          </button>
+          <button data-tab="audit" class="tab-nav min-h-[44px] px-3.5 py-2 rounded-lg text-sm font-medium text-left whitespace-nowrap text-slate-700 hover:bg-slate-100">
+            Audit & Ekspor
+          </button>
+        </nav>
+
+        <!-- Kartu Pagu & Sumber Dana -->
+        <div class="mt-4 bg-white border border-slate-200 rounded-xl p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <h2 class="text-sm font-semibold text-slate-900">Sumber Dana / Pagu</h2>
+            <label for="filterTahun" class="sr-only">Tahun Anggaran</label>
+            <input
+              id="filterTahun"
+              type="text"
+              value="2026"
+              class="w-20 min-h-[36px] px-2 py-1 text-xs font-semibold border border-slate-300 rounded-lg text-center angka-rapi"
+            />
+          </div>
+          <div id="daftarSumberDana" class="space-y-2 text-xs text-slate-700"></div>
+
+          <form id="formSumberDana" class="pt-2 border-t border-slate-100 space-y-2">
+            <p class="text-xs font-semibold text-slate-800">Tambah / Perbarui Pagu</p>
+            <input
+              id="inputNamaSumber"
+              type="text"
+              placeholder="Nama Sumber (mis. BOS Reguler)"
+              class="w-full min-h-[40px] px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg"
+            />
+            <input
+              id="inputPaguSumber"
+              type="number"
+              min="0"
+              step="1000"
+              placeholder="Nominal Pagu (Rp)"
+              class="w-full min-h-[40px] px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg angka-rapi"
+            />
+            <button
+              type="submit"
+              class="w-full min-h-[40px] bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold rounded-lg cursor-pointer"
+            >
+              Simpan Pagu
+            </button>
+          </form>
+        </div>
+      </aside>
+
+      <!-- AREA KONTEN UTAMA -->
+      <main class="flex-1 space-y-6 min-w-0">
+        <!-- 4 KARTU KPI -->
+        <section aria-label="Ringkasan Anggaran" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+          <div class="bg-white border border-slate-200 rounded-xl p-4">
+            <p class="text-xs font-medium text-slate-600">Total Pagu Dana</p>
+            <p id="kpiPagu" class="text-xl font-bold text-slate-900 mt-1 angka-rapi">Rp 0</p>
+            <p class="text-xs text-slate-500 mt-1">Pagu sumber dana aktif</p>
+          </div>
+          <div class="bg-white border border-slate-200 rounded-xl p-4">
+            <p class="text-xs font-medium text-slate-600">Total Rencana RKAS</p>
+            <p id="kpiRencana" class="text-xl font-bold text-blue-700 mt-1 angka-rapi">Rp 0</p>
+            <p id="kpiSelisihPagu" class="text-xs text-slate-500 mt-1 angka-rapi">Selisih pagu: Rp 0</p>
+          </div>
+          <div class="bg-white border border-slate-200 rounded-xl p-4">
+            <p class="text-xs font-medium text-slate-600">Total Terealisasi</p>
+            <p id="kpiRealisasi" class="text-xl font-bold text-emerald-700 mt-1 angka-rapi">Rp 0</p>
+            <p id="kpiPersenSerapan" class="text-xs text-slate-500 mt-1 angka-rapi">Serapan rencana: 0%</p>
+          </div>
+          <div class="bg-white border border-slate-200 rounded-xl p-4">
+            <p class="text-xs font-medium text-slate-600">Sisa Anggaran Rencana</p>
+            <p id="kpiSisa" class="text-xl font-bold text-slate-900 mt-1 angka-rapi">Rp 0</p>
+            <p class="text-xs text-slate-500 mt-1">Rencana dikurangi realisasi</p>
+          </div>
+        </section>
+
+        <!-- TAB 1: DASHBOARD & ALUR -->
+        <section id="konten-ringkasan" class="konten-tab space-y-6">
+          <div class="bg-white border border-slate-200 rounded-xl p-5">
+            <h2 class="text-base font-semibold text-slate-900">Alur Kerja Praktis RKAS (4 Tahap)</h2>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 mt-4">
+              <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
+                <span class="text-xs font-bold text-blue-700">LANGKAH 1</span>
+                <p class="text-sm font-semibold text-slate-900 mt-0.5">Tetapkan Pagu & SNP</p>
+                <p class="text-xs text-slate-600 mt-1">Atur sumber dana dan pagu per tahun anggaran.</p>
+              </div>
+              <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
+                <span class="text-xs font-bold text-blue-700">LANGKAH 2</span>
+                <p class="text-sm font-semibold text-slate-900 mt-0.5">Susun Rencana Kegiatan</p>
+                <p class="text-xs text-slate-600 mt-1">Input volume × harga satuan dengan total otomatis.</p>
+              </div>
+              <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
+                <span class="text-xs font-bold text-blue-700">LANGKAH 3</span>
+                <p class="text-sm font-semibold text-slate-900 mt-0.5">Verifikasi Persetujuan</p>
+                <p class="text-xs text-slate-600 mt-1">Kepala sekolah meninjau status draf / disetujui / revisi.</p>
+              </div>
+              <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
+                <span class="text-xs font-bold text-blue-700">LANGKAH 4</span>
+                <p class="text-sm font-semibold text-slate-900 mt-0.5">Realisasi & Evaluasi AI</p>
+                <p class="text-xs text-slate-600 mt-1">Catat belanja, pantau sisa pagu, dan simulasi prioritas.</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="bg-white border border-slate-200 rounded-xl p-5">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+              <h2 class="text-base font-semibold text-slate-900">Rekap Serapan per Standar Nasional (SNP)</h2>
+              <span class="text-xs text-slate-500">Diperbarui otomatis dari rencana & realisasi</span>
+            </div>
+            <div id="rekapSNP" class="space-y-3"></div>
+          </div>
+        </section>
+
+        <!-- TAB 2: RENCANA RKAS -->
+        <section id="konten-rencana" class="konten-tab hidden space-y-6">
+          <div class="bg-white border border-slate-200 rounded-xl p-5">
+            <h2 class="text-base font-semibold text-slate-900 mb-4">Form Input Rencana Kegiatan RKAS</h2>
+            <form id="formRencana" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              <div>
+                <label for="rencanaSumberDana" class="block text-xs font-semibold text-slate-700 mb-1">Sumber Dana</label>
+                <select id="rencanaSumberDana" class="w-full min-h-[44px] px-3 py-2 rounded-lg border border-slate-300 text-sm bg-white"></select>
+              </div>
+              <div>
+                <label for="rencanaSNP" class="block text-xs font-semibold text-slate-700 mb-1">Standar SNP</label>
+                <select id="rencanaSNP" class="w-full min-h-[44px] px-3 py-2 rounded-lg border border-slate-300 text-sm bg-white">
+                  <option value="Standar Isi">Standar Isi</option>
+                  <option value="Standar Proses" selected>Standar Proses</option>
+                  <option value="Standar Penilaian Pendidikan">Standar Penilaian Pendidikan</option>
+                  <option value="Standar Tenaga Kependidikan">Standar Tenaga Kependidikan</option>
+                  <option value="Standar Sarana dan Prasarana">Standar Sarana dan Prasarana</option>
+                  <option value="Standar Pengelolaan">Standar Pengelolaan</option>
+                  <option value="Standar Pembiayaan">Standar Pembiayaan</option>
+                  <option value="Standar Kompetensi Lulusan">Standar Kompetensi Lulusan</option>
+                </select>
+              </div>
+              <div>
+                <label for="rencanaUnit" class="block text-xs font-semibold text-slate-700 mb-1">Unit / Bidang</label>
+                <input id="rencanaUnit" type="text" required placeholder="Contoh: Kurikulum / Sarpras" class="w-full min-h-[44px] px-3 py-2 rounded-lg border border-slate-300 text-sm" />
+              </div>
+              <div class="sm:col-span-2 lg:col-span-3">
+                <label for="rencanaKegiatan" class="block text-xs font-semibold text-slate-700 mb-1">Nama Kegiatan / Uraian Rencana</label>
+                <input id="rencanaKegiatan" type="text" required placeholder="Contoh: Pengadaan bahan praktik pembelajaran kejuruan" class="w-full min-h-[44px] px-3 py-2 rounded-lg border border-slate-300 text-sm" />
+              </div>
+              <div>
+                <label for="rencanaVolume" class="block text-xs font-semibold text-slate-700 mb-1">Volume</label>
+                <input id="rencanaVolume" type="number" min="0.1" step="any" required value="1" class="w-full min-h-[44px] px-3 py-2 rounded-lg border border-slate-300 text-sm angka-rapi" />
+              </div>
+              <div>
+                <label for="rencanaSatuan" class="block text-xs font-semibold text-slate-700 mb-1">Satuan</label>
+                <input id="rencanaSatuan" type="text" required value="paket" class="w-full min-h-[44px] px-3 py-2 rounded-lg border border-slate-300 text-sm" />
+              </div>
+              <div>
+                <label for="rencanaHarga" class="block text-xs font-semibold text-slate-700 mb-1">Harga Satuan (Rp)</label>
+                <input id="rencanaHarga" type="number" min="0" step="100" required value="0" class="w-full min-h-[44px] px-3 py-2 rounded-lg border border-slate-300 text-sm angka-rapi" />
+              </div>
+              <div>
+                <label for="rencanaBulan" class="block text-xs font-semibold text-slate-700 mb-1">Bulan Target</label>
+                <select id="rencanaBulan" class="w-full min-h-[44px] px-3 py-2 rounded-lg border border-slate-300 text-sm bg-white">
+                  <option>Januari</option><option>Februari</option><option>Maret</option><option>April</option>
+                  <option>Mei</option><option>Juni</option><option>Juli</option><option>Agustus</option>
+                  <option>September</option><option>Oktober</option><option>November</option><option>Desember</option>
+                </select>
+              </div>
+              <div class="sm:col-span-2 flex items-end justify-between gap-4 bg-slate-50 border border-slate-200 rounded-lg px-4 py-2.5">
+                <span class="text-xs font-medium text-slate-600">Subtotal Rencana Otomatis:</span>
+                <span id="previewSubtotalRencana" class="text-base font-bold text-blue-700 angka-rapi">Rp 0</span>
+              </div>
+              <div class="sm:col-span-2 lg:col-span-3 flex justify-end">
+                <button type="submit" class="min-h-[44px] px-6 py-2.5 rounded-lg bg-blue-700 hover:bg-blue-800 text-white text-sm font-semibold cursor-pointer">
+                  Simpan Rencana RKAS
+                </button>
+              </div>
+            </form>
+          </div>
+
+          <div class="bg-white border border-slate-200 rounded-xl p-5">
+            <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+              <h2 class="text-base font-semibold text-slate-900">Daftar Rencana Kegiatan</h2>
+              <input
+                id="cariRencana"
+                type="search"
+                placeholder="Cari kegiatan, unit, atau SNP..."
+                class="w-full sm:w-64 min-h-[40px] px-3 py-1.5 text-sm border border-slate-300 rounded-lg"
+              />
+            </div>
+            <div id="daftarRencana" class="space-y-3"></div>
+          </div>
+        </section>
+
+        <!-- TAB 3: REALISASI BELANJA -->
+        <section id="konten-realisasi" class="konten-tab hidden space-y-6">
+          <div class="bg-white border border-slate-200 rounded-xl p-5">
+            <h2 class="text-base font-semibold text-slate-900 mb-4">Catat Realisasi Belanja</h2>
+            <form id="formRealisasi" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              <div class="sm:col-span-2 lg:col-span-3">
+                <label for="realisasiItemRKA" class="block text-xs font-semibold text-slate-700 mb-1">Pilih Item Rencana RKAS</label>
+                <select id="realisasiItemRKA" required class="w-full min-h-[44px] px-3 py-2 rounded-lg border border-slate-300 text-sm bg-white"></select>
+                <p id="infoSisaItemRKA" class="text-xs text-slate-600 mt-1 angka-rapi">Sisa pagu item: Rp 0</p>
+              </div>
+              <div>
+                <label for="realisasiTanggal" class="block text-xs font-semibold text-slate-700 mb-1">Tanggal Transaksi</label>
+                <input id="realisasiTanggal" type="date" required class="w-full min-h-[44px] px-3 py-2 rounded-lg border border-slate-300 text-sm" />
+              </div>
+              <div>
+                <label for="realisasiJumlah" class="block text-xs font-semibold text-slate-700 mb-1">Jumlah Belanja</label>
+                <input id="realisasiJumlah" type="number" min="0.1" step="any" required value="1" class="w-full min-h-[44px] px-3 py-2 rounded-lg border border-slate-300 text-sm angka-rapi" />
+              </div>
+              <div>
+                <label for="realisasiHarga" class="block text-xs font-semibold text-slate-700 mb-1">Harga Satuan Realisasi (Rp)</label>
+                <input id="realisasiHarga" type="number" min="0" step="100" required value="0" class="w-full min-h-[44px] px-3 py-2 rounded-lg border border-slate-300 text-sm angka-rapi" />
+              </div>
+              <div>
+                <label for="realisasiNoBukti" class="block text-xs font-semibold text-slate-700 mb-1">Nomor Bukti / Kuitansi</label>
+                <input id="realisasiNoBukti" type="text" placeholder="Contoh: KWT-012/2026" class="w-full min-h-[44px] px-3 py-2 rounded-lg border border-slate-300 text-sm" />
+              </div>
+              <div class="sm:col-span-2">
+                <label for="realisasiUraian" class="block text-xs font-semibold text-slate-700 mb-1">Uraian Belanja</label>
+                <input id="realisasiUraian" type="text" required placeholder="Rincian pengeluaran aktual" class="w-full min-h-[44px] px-3 py-2 rounded-lg border border-slate-300 text-sm" />
+              </div>
+              <div class="sm:col-span-2 lg:col-span-3 flex items-center justify-between gap-4">
+                <span class="text-sm font-semibold text-slate-800 angka-rapi">
+                  Total Realisasi: <span id="previewTotalRealisasi" class="text-emerald-700">Rp 0</span>
+                </span>
+                <button type="submit" class="min-h-[44px] px-6 py-2.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-semibold cursor-pointer">
+                  Simpan Realisasi
+                </button>
+              </div>
+            </form>
+          </div>
+
+          <div class="bg-white border border-slate-200 rounded-xl p-5">
+            <h2 class="text-base font-semibold text-slate-900 mb-4">Riwayat Realisasi Belanja</h2>
+            <div id="daftarRealisasi" class="space-y-3"></div>
+          </div>
+        </section>
+
+        <!-- TAB 4: ASISTEN KEPUTUSAN AI STRATEGIS -->
+        <section id="konten-ai" class="konten-tab hidden space-y-6">
+          <div class="bg-white border border-slate-200 rounded-xl p-5 space-y-4">
+            <div>
+              <h2 class="text-base font-semibold text-slate-900">Asisten Keputusan Strategis (Online AI + Offline Analitik)</h2>
+              <p class="text-xs text-slate-600 mt-1">
+                Data dikirim dalam bentuk ringkasan agregat anonim. Saat offline, sistem otomatis memakai analisis lokal di perangkat.
+              </p>
+            </div>
+
+            <div class="flex flex-col sm:flex-row gap-3">
+              <select id="fokusAnalisisAI" class="flex-1 min-h-[44px] px-3.5 py-2 rounded-lg border border-slate-300 text-sm bg-white">
+                <option value="Evaluasi serapan anggaran dan risiko kelebihan pagu">Evaluasi serapan anggaran & risiko kelebihan pagu</option>
+                <option value="Simulasi prioritas realokasi kegiatan serapan rendah">Simulasi prioritas realokasi kegiatan serapan rendah</option>
+                <option value="Kesiapan pertanggungjawaban per Standar Nasional Pendidikan">Kesiapan pertanggungjawaban per SNP</option>
+              </select>
+              <button
+                id="tombolJalankanAI"
+                type="button"
+                class="min-h-[44px] px-5 py-2.5 rounded-lg bg-blue-700 hover:bg-blue-800 text-white text-sm font-semibold cursor-pointer"
+              >
+                Analisis Sekarang
+              </button>
+            </div>
+
+            <div id="kotakHasilAI" class="p-4 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-800 whitespace-pre-line">
+              Belum ada analisis dijalankan pada sesi ini. Klik "Analisis Sekarang" untuk mengevaluasi posisi anggaran.
+            </div>
+
+            <div class="flex flex-wrap items-center gap-3 pt-2">
+              <button
+                id="tombolSimpanKeputusanAI"
+                type="button"
+                class="min-h-[44px] px-4 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-xs sm:text-sm font-semibold text-slate-800 cursor-pointer"
+              >
+                Catat Rekomendasi sebagai Keputusan Rapat
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 5: AUDIT & EKSPOR -->
+        <section id="konten-audit" class="konten-tab hidden space-y-6">
+          <div class="bg-white border border-slate-200 rounded-xl p-5 flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <h2 class="text-base font-semibold text-slate-900">Ekspor Laporan & Jejak Audit</h2>
+              <p class="text-xs text-slate-600 mt-1">Unduh rekap rencana & realisasi dalam format CSV untuk arsip atau olah lanjut.</p>
+            </div>
+            <button
+              id="tombolEksporCSV"
+              type="button"
+              class="min-h-[44px] px-5 py-2.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold cursor-pointer"
+            >
+              Unduh Rekap RKAS (.CSV)
+            </button>
+          </div>
+
+          <div class="bg-white border border-slate-200 rounded-xl p-5">
+            <h2 class="text-base font-semibold text-slate-900 mb-3">Log Aktivitas & Perubahan Data</h2>
+            <div id="daftarAudit" class="space-y-2 text-xs text-slate-700"></div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // KONFIGURASI & STATE APLIKASI HYBRID
+    // =========================================================================
+    const KUNCI_STORAGE = {
+      URL_API: "rkas_url_api_v1",
+      SESI_MEMORI: "rkas_sesi_aktif_v1",
+      CACHE_TERENKRIPSI: "rkas_cache_enkripsi_v1"
+    };
+
+    let state = {
+      urlApi: "",
+      token: "",
+      pinLokal: "",
+      pengguna: null,
+      sedangSinkron: false,
+      analisisTerakhir: "",
+      data: {
+        sumberDana: [],
+        rencanaRKAS: [],
+        realisasi: [],
+        logAudit: [],
+        antreanSinkron: []
+      }
+    };
+
+    function prosesXOR(teks, kunci) {
+      if (!kunci) return teks;
+      let hasil = "";
+      for (let i = 0; i < teks.length; i++) {
+        const kodeTeks = teks.charCodeAt(i);
+        const kodeKunci = kunci.charCodeAt(i % kunci.length);
+        hasil += String.fromCharCode(kodeTeks ^ kodeKunci);
+      }
+      return hasil;
+    }
+
+    function enkripsiPayload(obj, pin) {
+      const jsonStr = JSON.stringify(obj);
+      const utf8Bytes = new TextEncoder().encode(jsonStr);
+      let biner = "";
+      for (let i = 0; i < utf8Bytes.length; i++) {
+        biner += String.fromCharCode(utf8Bytes[i]);
+      }
+      const diacak = prosesXOR(biner, pin || "rkas-lokal-2026");
+      return btoa(diacak);
+    }
+
+    function dekripsiPayload(cipherBase64, pin) {
+      const diacak = atob(cipherBase64);
+      const biner = prosesXOR(diacak, pin || "rkas-lokal-2026");
+      const bytes = new Uint8Array(biner.length);
+      for (let i = 0; i < biner.length; i++) {
+        bytes[i] = biner.charCodeAt(i);
+      }
+      const jsonStr = new TextDecoder().decode(bytes);
+      return JSON.parse(jsonStr);
+    }
+
+    function simpanCacheLokal() {
+      if (!state.pengguna) return;
+      const paket = {
+        pengguna: state.pengguna,
+        data: state.data,
+        waktuSimpan: new Date().toISOString()
+      };
+      const terenkripsi = enkripsiPayload(paket, state.pinLokal);
+      localStorage.setItem(KUNCI_STORAGE.CACHE_TERENKRIPSI, terenkripsi);
+      perbaruiBadgeAntrean();
+    }
+
+    function muatCacheLokal(pin) {
+      const raw = localStorage.getItem(KUNCI_STORAGE.CACHE_TERENKRIPSI);
+      if (!raw) return null;
+      try {
+        return dekripsiPayload(raw, pin);
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function tampilkanNotifikasi(pesan, tipe = "info") {
+      const wadah = document.getElementById("wadahNotifikasi");
+      const warna = {
+        sukses: "bg-emerald-700 text-white",
+        error: "bg-red-700 text-white",
+        peringatan: "bg-amber-700 text-white",
+        info: "bg-slate-900 text-white"
+      }[tipe] || "bg-slate-900 text-white";
+
+      const el = document.createElement("div");
+      el.className = `px-4 py-3 rounded-xl text-xs sm:text-sm font-medium shadow-md ${warna}`;
+      el.textContent = pesan;
+      wadah.appendChild(el);
+      setTimeout(() => el.remove(), 4000);
+    }
+
+    function formatRupiah(angka) {
+      const n = Number(angka || 0);
+      return "Rp " + n.toLocaleString("id-ID");
+    }
+
+    function buatIdLokal(prefix) {
+      return prefix + "-" + Date.now().toString(36).toUpperCase() + "-" + Math.floor(100 + Math.random() * 900);
+    }
+
+    async function panggilAPI(payload) {
+      if (!navigator.onLine) {
+        throw new Error("Perangkat sedang offline.");
+      }
+      if (!state.urlApi) {
+        throw new Error("URL Web App Google Apps Script belum diisi.");
+      }
+      const res = await fetch(state.urlApi, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify(Object.assign({ token: state.token }, payload))
+      });
+      if (!res.ok) {
+        throw new Error("Gagal menghubungi server (HTTP " + res.status + ").");
+      }
+      return await res.json();
+    }
+
+    function perbaruiStatusKoneksi() {
+      const online = navigator.onLine;
+      const badge = document.getElementById("badgeKoneksi");
+      const titik = document.getElementById("titikKoneksi");
+      const teks = document.getElementById("teksKoneksi");
+
+      if (online) {
+        badge.className = "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold border bg-emerald-50 text-emerald-800 border-emerald-200";
+        titik.className = "w-2 h-2 rounded-full bg-emerald-600";
+        teks.textContent = "Online";
+      } else {
+        badge.className = "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold border bg-amber-50 text-amber-800 border-amber-200";
+        titik.className = "w-2 h-2 rounded-full bg-amber-600";
+        teks.textContent = "Offline";
+      }
+      perbaruiBadgeAntrean();
+    }
+
+    function perbaruiBadgeAntrean() {
+      const jml = state.data.antreanSinkron.length;
+      document.getElementById("jumlahAntrean").textContent = String(jml);
+      const tombol = document.getElementById("tombolSinkronkan");
+      tombol.disabled = !navigator.onLine || jml === 0 || state.sedangSinkron;
+    }
+
+    function tambahKeAntreanSinkron(tipe, entitas, payload) {
+      state.data.antreanSinkron.push({
+        id_lokal: buatIdLokal("SYN"),
+        tipe: tipe,
+        entitas: entitas,
+        payload: payload,
+        dibuat_pada: new Date().toISOString()
+      });
+      simpanCacheLokal();
+      if (navigator.onLine) {
+        sinkronkanAntrean();
+      } else {
+        tampilkanNotifikasi("Tersimpan di mode offline. Akan disinkronkan saat online.", "peringatan");
+      }
+    }
+
+    async function sinkronkanAntrean() {
+      if (state.sedangSinkron || !navigator.onLine || state.data.antreanSinkron.length === 0) return;
+      state.sedangSinkron = true;
+      perbaruiBadgeAntrean();
+
+      try {
+        const batch = state.data.antreanSinkron.slice(0, 25);
+        const resp = await panggilAPI({
+          aksi: "sinkronisasiBatch",
+          operasi: batch
+        });
+
+        if (!resp.sukses) {
+          throw new Error(resp.pesan || "Sinkronisasi gagal.");
+        }
+
+        const hasilList = Array.isArray(resp.hasil) ? resp.hasil : [];
+        const idBerhasil = new Set();
+        let adaKonflik = false;
+
+        hasilList.forEach((h) => {
+          if (h.sukses) {
+            idBerhasil.add(h.id_lokal);
+          } else if (h.konflik) {
+            adaKonflik = true;
+            idBerhasil.add(h.id_lokal);
+            tampilkanNotifikasi("Konflik/Batas Pagu: " + (h.pesan || "Periksa data"), "peringatan");
+          }
+        });
+
+        state.data.antreanSinkron = state.data.antreanSinkron.filter((op) => !idBerhasil.has(op.id_lokal));
+        simpanCacheLokal();
+        await muatDataServer(false);
+        if (!adaKonflik && idBerhasil.size > 0) {
+          tampilkanNotifikasi("Sinkronisasi ke Google Sheets berhasil.", "sukses");
+        }
+      } catch (err) {
+        tampilkanNotifikasi("Sinkronisasi tertunda: " + err.message, "peringatan");
+      } finally {
+        state.sedangSinkron = false;
+        perbaruiBadgeAntrean();
+      }
+    }
+
+    async function muatDataServer(tampilkanPesan = true) {
+      if (!navigator.onLine) return;
+      const tahun = document.getElementById("filterTahun").value.trim();
+      const resp = await panggilAPI({
+        aksi: "ambilDataAwal",
+        tahun_anggaran: tahun
+      });
+
+      if (resp.sukses && resp.data) {
+        state.data.sumberDana = resp.data.sumberDana || [];
+        state.data.rencanaRKAS = resp.data.rencanaRKAS || [];
+        state.data.realisasi = resp.data.realisasi || [];
+        state.data.logAudit = resp.data.logAudit || [];
+        simpanCacheLokal();
+        renderSemua();
+        if (tampilkanPesan) {
+          tampilkanNotifikasi("Data terbaru dimuat dari server.", "sukses");
+        }
+      }
+    }
+
+    function hitungRingkasan() {
+      const tahun = document.getElementById("filterTahun").value.trim();
+      const sumberAktif = state.data.sumberDana.filter((s) => !tahun || String(s.tahun_anggaran) === tahun);
+      const rencanaAktif = state.data.rencanaRKAS.filter((r) => !tahun || String(r.tahun_anggaran) === tahun);
+      const idRencanaSet = new Set(rencanaAktif.map((r) => String(r.id_item)));
+      const realisasiAktif = state.data.realisasi.filter((rel) => idRencanaSet.has(String(rel.id_item)));
+
+      const totalPagu = sumberAktif.reduce((acc, s) => acc + Number(s.pagu_total || 0), 0);
+      const totalRencana = rencanaAktif.reduce((acc, r) => acc + Number(r.total_rencana || 0), 0);
+      const totalRealisasi = realisasiAktif.reduce((acc, rel) => acc + Number(rel.total_realisasi || 0), 0);
+      const sisaRencana = totalRencana - totalRealisasi;
+      const selisihPagu = totalPagu - totalRencana;
+      const persenSerapan = totalRencana > 0 ? ((totalRealisasi / totalRencana) * 100).toFixed(1) : "0.0";
+
+      return {
+        sumberAktif,
+        rencanaAktif,
+        realisasiAktif,
+        totalPagu,
+        totalRencana,
+        totalRealisasi,
+        sisaRencana,
+        selisihPagu,
+        persenSerapan
+      };
+    }
+
+    function hitungRealisasiPerItem(idItem) {
+      return state.data.realisasi
+        .filter((rel) => String(rel.id_item) === String(idItem))
+        .reduce((acc, rel) => acc + Number(rel.total_realisasi || 0), 0);
+    }
+
+    function renderSemua() {
+      const ring = hitungRingkasan();
+
+      document.getElementById("kpiPagu").textContent = formatRupiah(ring.totalPagu);
+      document.getElementById("kpiRencana").textContent = formatRupiah(ring.totalRencana);
+      document.getElementById("kpiSelisihPagu").textContent =
+        (ring.selisihPagu < 0 ? "Melebihi pagu: " : "Sisa pagu belum terencana: ") + formatRupiah(Math.abs(ring.selisihPagu));
+      document.getElementById("kpiRealisasi").textContent = formatRupiah(ring.totalRealisasi);
+      document.getElementById("kpiPersenSerapan").textContent = `Serapan rencana: ${ring.persenSerapan}%`;
+      document.getElementById("kpiSisa").textContent = formatRupiah(ring.sisaRencana);
+
+      renderSumberDana(ring.sumberAktif);
+      renderRekapSNP(ring.rencanaAktif);
+      renderDaftarRencana(ring.rencanaAktif);
+      renderSelectRealisasi(ring.rencanaAktif);
+      renderDaftarRealisasi(ring.realisasiAktif);
+      renderAudit();
+      perbaruiBadgeAntrean();
+    }
+
+    function renderSumberDana(list) {
+      const wadah = document.getElementById("daftarSumberDana");
+      const select = document.getElementById("rencanaSumberDana");
+      select.innerHTML = "";
+
+      if (!list.length) {
+        wadah.innerHTML = `<p class="text-xs text-slate-500">Belum ada sumber dana untuk tahun ini.</p>`;
+        const opt = document.createElement("option");
+        opt.value = "";
+        opt.textContent = "Umum / Belum Ditentukan";
+        select.appendChild(opt);
+        return;
+      }
+
+      wadah.innerHTML = list
+        .map(
+          (s) => `
+          <div class="p-2.5 rounded-lg bg-slate-50 border border-slate-200 flex items-center justify-between gap-2">
+            <div>
+              <p class="font-semibold text-slate-900">${escapeHTML(s.nama_sumber)}</p>
+              <p class="text-[11px] text-slate-500">TA ${escapeHTML(String(s.tahun_anggaran))}</p>
+            </div>
+            <span class="font-bold text-slate-800 angka-rapi">${formatRupiah(s.pagu_total)}</span>
+          </div>
+        `
+        )
+        .join("");
+
+      list.forEach((s) => {
+        const opt = document.createElement("option");
+        opt.value = s.id_dana;
+        opt.textContent = `${s.nama_sumber} (${formatRupiah(s.pagu_total)})`;
+        select.appendChild(opt);
+      });
+    }
+
+    function renderRekapSNP(rencanaList) {
+      const wadah = document.getElementById("rekapSNP");
+      if (!rencanaList.length) {
+        wadah.innerHTML = `<p class="text-sm text-slate-500">Belum ada data rencana RKAS untuk ditampilkan.</p>`;
+        return;
+      }
+
+      const peta = {};
+      rencanaList.forEach((r) => {
+        const snp = r.snp || "Lainnya";
+        if (!peta[snp]) peta[snp] = { rencana: 0, realisasi: 0 };
+        peta[snp].rencana += Number(r.total_rencana || 0);
+        peta[snp].realisasi += hitungRealisasiPerItem(r.id_item);
+      });
+
+      wadah.innerHTML = Object.keys(peta)
+        .map((snp) => {
+          const item = peta[snp];
+          const pct = item.rencana > 0 ? Math.min(100, Math.round((item.realisasi / item.rencana) * 100)) : 0;
+          return `
+            <div class="p-3 rounded-xl border border-slate-200 space-y-1.5">
+              <div class="flex flex-wrap justify-between gap-2 text-xs sm:text-sm">
+                <span class="font-semibold text-slate-900">${escapeHTML(snp)}</span>
+                <span class="text-slate-700 angka-rapi">${formatRupiah(item.realisasi)} / ${formatRupiah(item.rencana)} (${pct}%)</span>
+              </div>
+              <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+                <div class="h-full bg-blue-700 rounded-full" style="width: ${pct}%"></div>
+              </div>
+            </div>
+          `;
+        })
+        .join("");
+    }
+
+    function renderDaftarRencana(rencanaList) {
+      const wadah = document.getElementById("daftarRencana");
+      const kataKunci = (document.getElementById("cariRencana").value || "").toLowerCase().trim();
+      const bisaSetujui = state.pengguna && (state.pengguna.peran === "kepsek" || state.pengguna.peran === "admin");
+
+      const tersaring = rencanaList.filter((r) => {
+        if (!kataKunci) return true;
+        return (
+          String(r.nama_kegiatan || "").toLowerCase().includes(kataKunci) ||
+          String(r.unit_kerja || "").toLowerCase().includes(kataKunci) ||
+          String(r.snp || "").toLowerCase().includes(kataKunci)
+        );
+      });
+
+      if (!tersaring.length) {
+        wadah.innerHTML = `<p class="text-sm text-slate-500">Tidak ada item rencana yang cocok.</p>`;
+        return;
+      }
+
+      wadah.innerHTML = tersaring
+        .map((r) => {
+          const terpakai = hitungRealisasiPerItem(r.id_item);
+          const sisa = Number(r.total_rencana || 0) - terpakai;
+          const status = String(r.status_persetujuan || "draf");
+          const badgeStatus = {
+            disetujui: "bg-emerald-50 text-emerald-800 border-emerald-200",
+            diajukan: "bg-blue-50 text-blue-800 border-blue-200",
+            revisi: "bg-amber-50 text-amber-800 border-amber-200",
+            draf: "bg-slate-100 text-slate-700 border-slate-200"
+          }[status] || "bg-slate-100 text-slate-700 border-slate-200";
+
+          return `
+            <div class="p-4 rounded-xl border border-slate-200 bg-white flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div class="space-y-1">
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold border ${badgeStatus}">${escapeHTML(status.toUpperCase())}</span>
+                  <span class="text-xs font-medium text-slate-500">${escapeHTML(r.snp || "-")} • ${escapeHTML(r.unit_kerja || "-")} • ${escapeHTML(r.bulan_target || "-")}</span>
+                </div>
+                <h3 class="text-sm sm:text-base font-semibold text-slate-900">${escapeHTML(r.nama_kegiatan)}</h3>
+                <p class="text-xs text-slate-600 angka-rapi">
+                  Rencana: <strong>${formatRupiah(r.total_rencana)}</strong> (${r.volume} ${escapeHTML(r.satuan)} × ${formatRupiah(r.harga_satuan)}) •
+                  Realisasi: <strong>${formatRupiah(terpakai)}</strong> •
+                  Sisa: <strong>${formatRupiah(sisa)}</strong>
+                </p>
+              </div>
+
+              ${
+                bisaSetujui
+                  ? `<div class="flex flex-wrap gap-2 shrink-0">
+                      <button onclick="aksiStatusRencana('${escapeAttr(r.id_item)}', 'disetujui')" class="min-h-[40px] px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold cursor-pointer">
+                        Setujui
+                      </button>
+                      <button onclick="aksiStatusRencana('${escapeAttr(r.id_item)}', 'revisi')" class="min-h-[40px] px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold cursor-pointer">
+                        Revisi
+                      </button>
+                    </div>`
+                  : ""
+              }
+            </div>
+          `;
+        })
+        .join("");
+    }
+
+    function renderSelectRealisasi(rencanaList) {
+      const sel = document.getElementById("realisasiItemRKA");
+      const nilaiSebelumnya = sel.value;
+      sel.innerHTML = "";
+
+      if (!rencanaList.length) {
+        const opt = document.createElement("option");
+        opt.value = "";
+        opt.textContent = "Buat rencana RKAS terlebih dahulu";
+        sel.appendChild(opt);
+        document.getElementById("infoSisaItemRKA").textContent = "Sisa pagu item: Rp 0";
+        return;
+      }
+
+      rencanaList.forEach((r) => {
+        const terpakai = hitungRealisasiPerItem(r.id_item);
+        const sisa = Number(r.total_rencana || 0) - terpakai;
+        const opt = document.createElement("option");
+        opt.value = r.id_item;
+        opt.textContent = `${r.nama_kegiatan} (Sisa: ${formatRupiah(sisa)})`;
+        sel.appendChild(opt);
+      });
+
+      if (nilaiSebelumnya && [...sel.options].some((o) => o.value === nilaiSebelumnya)) {
+        sel.value = nilaiSebelumnya;
+      }
+      perbaruiInfoSisaItemRKA();
+    }
+
+    function perbaruiInfoSisaItemRKA() {
+      const idItem = document.getElementById("realisasiItemRKA").value;
+      const item = state.data.rencanaRKAS.find((r) => String(r.id_item) === String(idItem));
+      if (!item) {
+        document.getElementById("infoSisaItemRKA").textContent = "Sisa pagu item: Rp 0";
+        return;
+      }
+      const sisa = Number(item.total_rencana || 0) - hitungRealisasiPerItem(idItem);
+      document.getElementById("infoSisaItemRKA").textContent = `Sisa pagu item: ${formatRupiah(sisa)} (Pagu item: ${formatRupiah(item.total_rencana)})`;
+    }
+
+    function renderDaftarRealisasi(realisasiList) {
+      const wadah = document.getElementById("daftarRealisasi");
+      if (!realisasiList.length) {
+        wadah.innerHTML = `<p class="text-sm text-slate-500">Belum ada transaksi realisasi belanja.</p>`;
+        return;
+      }
+
+      const petaRencana = {};
+      state.data.rencanaRKAS.forEach((r) => {
+        petaRencana[String(r.id_item)] = r.nama_kegiatan;
+      });
+
+      wadah.innerHTML = realisasiList
+        .slice()
+        .reverse()
+        .map(
+          (rel) => `
+          <div class="p-3.5 rounded-xl border border-slate-200 bg-white flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <p class="text-sm font-semibold text-slate-900">${escapeHTML(rel.uraian_belanja)}</p>
+              <p class="text-xs text-slate-600">
+                Kegiatan: ${escapeHTML(petaRencana[String(rel.id_item)] || rel.id_item)} •
+                Tanggal: ${escapeHTML(String(rel.tanggal_transaksi || "-"))} •
+                Bukti: ${escapeHTML(String(rel.no_bukti || "-"))}
+              </p>
+            </div>
+            <span class="text-sm font-bold text-emerald-700 angka-rapi">${formatRupiah(rel.total_realisasi)}</span>
+          </div>
+        `
+        )
+        .join("");
+    }
+
+    function renderAudit() {
+      const wadah = document.getElementById("daftarAudit");
+      const logs = state.data.logAudit || [];
+      if (!logs.length) {
+        wadah.innerHTML = `<p class="text-slate-500">Log audit tampil saat terhubung server atau untuk peran pimpinan/admin.</p>`;
+        return;
+      }
+
+      wadah.innerHTML = logs
+        .map(
+          (l) => `
+          <div class="p-2.5 rounded-lg bg-slate-50 border border-slate-200 flex flex-wrap justify-between gap-2">
+            <span><strong>${escapeHTML(l.aksi)}</strong> • ${escapeHTML(l.nama_pengguna)} (${escapeHTML(l.peran)}): ${escapeHTML(l.ringkasan)}</span>
+            <span class="text-slate-500">${escapeHTML(String(l.waktu || "").slice(0, 19).replace("T", " "))}</span>
+          </div>
+        `
+        )
+        .join("");
+    }
+
+    function escapeHTML(str) {
+      return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function escapeAttr(str) {
+      return String(str || "").replace(/'/g, "\\'");
+    }
+
+    async function aksiStatusRencana(idItem, statusBaru) {
+      const catatan = statusBaru === "revisi" ? (prompt("Catatan revisi untuk bendahara (opsional):") || "") : "";
+      if (!navigator.onLine) {
+        tampilkanNotifikasi("Persetujuan status memerlukan koneksi online agar terkunci aman di server.", "peringatan");
+        return;
+      }
+      try {
+        const resp = await panggilAPI({
+          aksi: "ubahStatusRencana",
+          id_item: idItem,
+          status_persetujuan: statusBaru,
+          catatan_revisi: catatan
+        });
+        if (resp.sukses) {
+          tampilkanNotifikasi(resp.pesan || "Status diperbarui.", "sukses");
+          await muatDataServer(false);
+        } else {
+          tampilkanNotifikasi(resp.pesan || "Gagal mengubah status.", "error");
+        }
+      } catch (err) {
+        tampilkanNotifikasi(err.message, "error");
+      }
+    }
+
+    function bangunRingkasanAnonimUntukAI() {
+      const ring = hitungRingkasan();
+      const itemSerapanRendah = ring.rencanaAktif
+        .filter((r) => {
+          const terpakai = hitungRealisasiPerItem(r.id_item);
+          const rencana = Number(r.total_rencana || 0);
+          return rencana > 0 && terpakai / rencana < 0.25;
+        })
+        .map((r) => r.snp || "Kegiatan");
+
+      return {
+        tahun_anggaran: document.getElementById("filterTahun").value.trim(),
+        total_pagu: ring.totalPagu,
+        total_rencana: ring.totalRencana,
+        total_realisasi: ring.totalRealisasi,
+        persen_serapan: Number(ring.persenSerapan),
+        jumlah_item_rencana: ring.rencanaAktif.length,
+        item_serapan_rendah: [...new Set(itemSerapanRendah)]
+      };
+    }
+
+    function analisisLokalOffline(ringkasanAnonim, fokus) {
+      const pagu = Number(ringkasanAnonim.total_pagu || 0);
+      const rencana = Number(ringkasanAnonim.total_rencana || 0);
+      const realisasi = Number(ringkasanAnonim.total_realisasi || 0);
+      const pct = rencana > 0 ? ((realisasi / rencana) * 100).toFixed(1) : "0.0";
+      const rendah = ringkasanAnonim.item_serapan_rendah || [];
+
+      const baris = [
+        "[Mode Offline — Analisis Lokal Perangkat]",
+        `1. Diagnosis Serapan: Realisasi ${formatRupiah(realisasi)} dari rencana ${formatRupiah(rencana)} (${pct}%). Total pagu tercatat ${formatRupiah(pagu)}.`
+      ];
+
+      if (rencana > pagu && pagu > 0) {
+        baris.push(`2. Peringatan Pagu: Total rencana melebihi pagu sebesar ${formatRupiah(rencana - pagu)}. Perlu penyesuaian pagu atau prioritas kegiatan.`);
+      } else if (rendah.length > 0) {
+        baris.push(`2. Peluang Realokasi: SNP/kegiatan dengan serapan <25%: ${rendah.join(", ")}. Tinjau jadwal pelaksanaan sebelum realokasi.`);
+      } else {
+        baris.push("2. Keseimbangan Anggaran: Tidak ada kelebihan pagu atau penyimpangan mencolok pada data lokal.");
+      }
+
+      baris.push(`3. Fokus (${fokus}): Catat setiap keputusan strategis dan verifikasi ulang setelah terhubung ke server.`);
+      return baris.join("\n");
+    }
+
+    async function jalankanAnalisisAI() {
+      const fokus = document.getElementById("fokusAnalisisAI").value;
+      const kotak = document.getElementById("kotakHasilAI");
+      const ringkasanAnonim = bangunRingkasanAnonimUntukAI();
+
+      kotak.textContent = "Menyusun analisis strategis...";
+
+      if (!navigator.onLine) {
+        const lokal = analisisLokalOffline(ringkasanAnonim, fokus);
+        state.analisisTerakhir = lokal;
+        kotak.textContent = lokal;
+        return;
+      }
+
+      try {
+        const resp = await panggilAPI({
+          aksi: "analisisStrategisAI",
+          fokus: fokus,
+          ringkasan_anonim: ringkasanAnonim
+        });
+        if (resp.sukses && resp.rekomendasi) {
+          const teks = `[Mode: ${resp.mode_ai || "AI"}]\n\n${resp.rekomendasi}`;
+          state.analisisTerakhir = teks;
+          kotak.textContent = teks;
+        } else {
+          const lokal = analisisLokalOffline(ringkasanAnonim, fokus);
+          state.analisisTerakhir = lokal;
+          kotak.textContent = lokal;
+        }
+      } catch (err) {
+        const lokal = analisisLokalOffline(ringkasanAnonim, fokus);
+        state.analisisTerakhir = lokal;
+        kotak.textContent = lokal;
+      }
+    }
+
+    async function simpanKeputusanAI() {
+      if (!state.analisisTerakhir) {
+        tampilkanNotifikasi("Jalankan analisis terlebih dahulu sebelum mencatat keputusan.", "peringatan");
+        return;
+      }
+      const keputusan = prompt("Ringkasan keputusan pimpinan (mis. Disetujui realokasi tahap 1 / Ditunda):") || "Ditinjau";
+      if (!navigator.onLine) {
+        tampilkanNotifikasi("Pencatatan keputusan resmi AI memerlukan koneksi online.", "peringatan");
+        return;
+      }
+      try {
+        const resp = await panggilAPI({
+          aksi: "simpanKeputusanAI",
+          jenis_analisis: document.getElementById("fokusAnalisisAI").value,
+          ringkasan_rekomendasi: state.analisisTerakhir.slice(0, 1500),
+          keputusan_pimpinan: keputusan
+        });
+        if (resp.sukses) {
+          tampilkanNotifikasi("Keputusan strategis berhasil dicatat ke spreadsheet.", "sukses");
+        } else {
+          tampilkanNotifikasi(resp.pesan || "Gagal menyimpan keputusan.", "error");
+        }
+      } catch (err) {
+        tampilkanNotifikasi(err.message, "error");
+      }
+    }
+
+    function eksporCSV() {
+      const ring = hitungRingkasan();
+      const header = ["ID Item", "Tahun", "SNP", "Unit", "Kegiatan", "Total Rencana", "Total Realisasi", "Sisa", "Status"];
+      const rows = ring.rencanaAktif.map((r) => {
+        const real = hitungRealisasiPerItem(r.id_item);
+        const sisa = Number(r.total_rencana || 0) - real;
+        return [
+          r.id_item,
+          r.tahun_anggaran,
+          r.snp,
+          r.unit_kerja,
+          r.nama_kegiatan,
+          r.total_rencana,
+          real,
+          sisa,
+          r.status_persetujuan || "draf"
+        ].map((v) => `"${String(v ?? "").replace(/"/g, '""')}"`).join(",");
+      });
+
+      const csv = [header.join(","), ...rows].join("\n");
+      const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `rekap-rkas-${document.getElementById("filterTahun").value || "2026"}.csv`;
+      link.click();
+      URL.revokeObjectURL(url);
+      tampilkanNotifikasi("File CSV berhasil diunduh.", "sukses");
+    }
+
+    document.addEventListener("DOMContentLoaded", () => {
+      const tersimpanUrl = localStorage.getItem(KUNCI_STORAGE.URL_API);
+      if (tersimpanUrl) {
+        document.getElementById("urlApi").value = tersimpanUrl;
+      }
+
+      if ("serviceWorker" in navigator) {
+        navigator.serviceWorker.register("sw.js").catch(() => {});
+      }
+
+      window.addEventListener("online", () => {
+        perbaruiStatusKoneksi();
+        sinkronkanAntrean();
+      });
+      window.addEventListener("offline", perbaruiStatusKoneksi);
+      perbaruiStatusKoneksi();
+
+      document.getElementById("formLogin").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const urlApi = document.getElementById("urlApi").value.trim();
+        const email = document.getElementById("emailPengguna").value.trim();
+        const sandi = document.getElementById("sandiPengguna").value;
+        const pin = document.getElementById("pinLokal").value;
+        const btn = document.getElementById("tombolLogin");
+
+        localStorage.setItem(KUNCI_STORAGE.URL_API, urlApi);
+        state.urlApi = urlApi;
+        state.pinLokal = pin;
+        btn.disabled = true;
+        btn.textContent = "Memproses...";
+
+        try {
+          if (navigator.onLine) {
+            const resp = await panggilAPI({ aksi: "login", email, sandi });
+            if (!resp.sukses) {
+              throw new Error(resp.pesan || "Login gagal.");
+            }
+            state.token = resp.token;
+            state.pengguna = resp.pengguna;
+            sessionStorage.setItem(KUNCI_STORAGE.SESI_MEMORI, JSON.stringify({ token: state.token, pengguna: state.pengguna }));
+
+            const cacheLama = muatCacheLokal(pin);
+            if (cacheLama && cacheLama.data && Array.isArray(cacheLama.data.antreanSinkron)) {
+              state.data.antreanSinkron = cacheLama.data.antreanSinkron;
+            }
+
+            tampilkanAplikasiUtama();
+            await muatDataServer(false);
+            await sinkronkanAntrean();
+          } else {
+            const cacheOffline = muatCacheLokal(pin);
+            if (!cacheOffline || !cacheOffline.pengguna) {
+              throw new Error("Tidak ada cache offline valid dengan PIN tersebut.");
+            }
+            state.pengguna = cacheOffline.pengguna;
+            state.data = Object.assign({
+              sumberDana: [],
+              rencanaRKAS: [],
+              realisasi: [],
+              logAudit: [],
+              antreanSinkron: []
+            }, cacheOffline.data || {});
+            tampilkanAplikasiUtama();
+            renderSemua();
+            tampilkanNotifikasi("Masuk dalam mode offline dari cache terenkripsi.", "peringatan");
+          }
+        } catch (err) {
+          tampilkanNotifikasi(err.message, "error");
+        } finally {
+          btn.disabled = false;
+          btn.textContent = "Masuk ke Aplikasi";
+        }
+      });
+
+      document.getElementById("tombolKeluar").addEventListener("click", async () => {
+        if (navigator.onLine && state.token) {
+          try {
+            await panggilAPI({ aksi: "logout" });
+          } catch (_) {}
+        }
+        sessionStorage.removeItem(KUNCI_STORAGE.SESI_MEMORI);
+        localStorage.removeItem(KUNCI_STORAGE.CACHE_TERENKRIPSI);
+        state.token = "";
+        state.pengguna = null;
+        state.pinLokal = "";
+        state.data = { sumberDana: [], rencanaRKAS: [], realisasi: [], logAudit: [], antreanSinkron: [] };
+        document.getElementById("aplikasiUtama").classList.add("hidden");
+        document.getElementById("layarLogin").classList.remove("hidden");
+        document.getElementById("sandiPengguna").value = "";
+        tampilkanNotifikasi("Sesi diakhiri dan cache lokal dibersihkan.", "info");
+      });
+
+      document.querySelectorAll(".tab-nav").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const target = btn.getAttribute("data-tab");
+          document.querySelectorAll(".tab-nav").forEach((b) => {
+            b.className = "tab-nav min-h-[44px] px-3.5 py-2 rounded-lg text-sm font-medium text-left whitespace-nowrap text-slate-700 hover:bg-slate-100 cursor-pointer";
+          });
+          btn.className = "tab-nav min-h-[44px] px-3.5 py-2 rounded-lg text-sm font-semibold text-left whitespace-nowrap bg-blue-700 text-white cursor-pointer";
+
+          document.querySelectorAll(".konten-tab").forEach((sec) => sec.classList.add("hidden"));
+          document.getElementById("konten-" + target).classList.remove("hidden");
+        });
+      });
+
+      document.getElementById("tombolMenuMobile").addEventListener("click", () => {
+        document.getElementById("panelNavigasi").scrollIntoView({ behavior: "smooth" });
+      });
+
+      document.getElementById("filterTahun").addEventListener("change", () => {
+        renderSemua();
+        if (navigator.onLine && state.token) {
+          muatDataServer(false);
+        }
+      });
+
+      document.getElementById("formSumberDana").addEventListener("submit", (e) => {
+        e.preventDefault();
+        const nama = document.getElementById("inputNamaSumber").value.trim();
+        const pagu = Number(document.getElementById("inputPaguSumber").value || 0);
+        const tahun = document.getElementById("filterTahun").value.trim() || "2026";
+        if (!nama || pagu <= 0) {
+          tampilkanNotifikasi("Nama sumber dana dan pagu (> 0) wajib diisi.", "error");
+          return;
+        }
+        const payload = {
+          id_dana: buatIdLokal("DND"),
+          tahun_anggaran: tahun,
+          kode_dana: "DANA-SEK",
+          nama_sumber: nama,
+          pagu_total: pagu
+        };
+        state.data.sumberDana.push(payload);
+        renderSemua();
+        tambahKeAntreanSinkron("simpan", "sumber_dana", payload);
+        document.getElementById("inputNamaSumber").value = "";
+        document.getElementById("inputPaguSumber").value = "";
+      });
+
+      const hitungPreviewRencana = () => {
+        const vol = Number(document.getElementById("rencanaVolume").value || 0);
+        const hr = Number(document.getElementById("rencanaHarga").value || 0);
+        document.getElementById("previewSubtotalRencana").textContent = formatRupiah(vol * hr);
+      };
+      document.getElementById("rencanaVolume").addEventListener("input", hitungPreviewRencana);
+      document.getElementById("rencanaHarga").addEventListener("input", hitungPreviewRencana);
+
+      document.getElementById("formRencana").addEventListener("submit", (e) => {
+        e.preventDefault();
+        const vol = Number(document.getElementById("rencanaVolume").value || 0);
+        const harga = Number(document.getElementById("rencanaHarga").value || 0);
+        const kegiatan = document.getElementById("rencanaKegiatan").value.trim();
+        const unit = document.getElementById("rencanaUnit").value.trim();
+
+        if (!kegiatan || !unit || vol <= 0 || harga < 0) {
+          tampilkanNotifikasi("Periksa kembali nama kegiatan, unit, volume, dan harga satuan.", "error");
+          return;
+        }
+
+        const payload = {
+          id_item: buatIdLokal("RKA"),
+          id_dana: document.getElementById("rencanaSumberDana").value,
+          tahun_anggaran: document.getElementById("filterTahun").value.trim() || "2026",
+          snp: document.getElementById("rencanaSNP").value,
+          kode_rekening: "5.1.02",
+          unit_kerja: unit,
+          nama_kegiatan: kegiatan,
+          volume: vol,
+          satuan: document.getElementById("rencanaSatuan").value.trim() || "paket",
+          harga_satuan: harga,
+          total_rencana: vol * harga,
+          bulan_target: document.getElementById("rencanaBulan").value,
+          status_persetujuan: "draf",
+          versi: 1
+        };
+
+        state.data.rencanaRKAS.push(payload);
+        renderSemua();
+        tambahKeAntreanSinkron("simpan", "rencana_rkas", payload);
+        document.getElementById("rencanaKegiatan").value = "";
+        document.getElementById("rencanaHarga").value = "0";
+        hitungPreviewRencana();
+      });
+
+      document.getElementById("cariRencana").addEventListener("input", () => {
+        renderDaftarRencana(hitungRingkasan().rencanaAktif);
+      });
+
+      const hitungPreviewRealisasi = () => {
+        const jml = Number(document.getElementById("realisasiJumlah").value || 0);
+        const hr = Number(document.getElementById("realisasiHarga").value || 0);
+        document.getElementById("previewTotalRealisasi").textContent = formatRupiah(jml * hr);
+      };
+      document.getElementById("realisasiItemRKA").addEventListener("change", perbaruiInfoSisaItemRKA);
+      document.getElementById("realisasiJumlah").addEventListener("input", hitungPreviewRealisasi);
+      document.getElementById("realisasiHarga").addEventListener("input", hitungPreviewRealisasi);
+      document.getElementById("realisasiTanggal").value = new Date().toISOString().slice(0, 10);
+
+      document.getElementById("formRealisasi").addEventListener("submit", (e) => {
+        e.preventDefault();
+        const idItem = document.getElementById("realisasiItemRKA").value;
+        const jml = Number(document.getElementById("realisasiJumlah").value || 0);
+        const harga = Number(document.getElementById("realisasiHarga").value || 0);
+        const uraian = document.getElementById("realisasiUraian").value.trim();
+
+        if (!idItem || !uraian || jml <= 0 || harga < 0) {
+          tampilkanNotifikasi("Lengkapi item RKA, uraian belanja, jumlah, dan harga satuan.", "error");
+          return;
+        }
+
+        const total = jml * harga;
+        const itemRKA = state.data.rencanaRKAS.find((r) => String(r.id_item) === String(idItem));
+        const sisaPagu = itemRKA ? Number(itemRKA.total_rencana || 0) - hitungRealisasiPerItem(idItem) : 0;
+
+        if (total > sisaPagu) {
+          tampilkanNotifikasi(`Peringatan: Realisasi (${formatRupiah(total)}) melebihi sisa pagu item (${formatRupiah(sisaPagu)}).`, "peringatan");
+        }
+
+        const payload = {
+          id_realisasi: buatIdLokal("REL"),
+          id_item: idItem,
+          tanggal_transaksi: document.getElementById("realisasiTanggal").value,
+          uraian_belanja: uraian,
+          jumlah: jml,
+          harga_satuan: harga,
+          total_realisasi: total,
+          no_bukti: document.getElementById("realisasiNoBukti").value.trim(),
+          versi: 1
+        };
+
+        state.data.realisasi.push(payload);
+        renderSemua();
+        tambahKeAntreanSinkron("simpan", "realisasi", payload);
+        document.getElementById("realisasiUraian").value = "";
+        document.getElementById("realisasiNoBukti").value = "";
+        document.getElementById("realisasiHarga").value = "0";
+        hitungPreviewRealisasi();
+      });
+
+      document.getElementById("tombolSinkronkan").addEventListener("click", sinkronkanAntrean);
+      document.getElementById("tombolJalankanAI").addEventListener("click", jalankanAnalisisAI);
+      document.getElementById("tombolSimpanKeputusanAI").addEventListener("click", simpanKeputusanAI);
+      document.getElementById("tombolEksporCSV").addEventListener("click", eksporCSV);
+    });
+
+    function tampilkanAplikasiUtama() {
+      document.getElementById("layarLogin").classList.add("hidden");
+      document.getElementById("aplikasiUtama").classList.remove("hidden");
+      document.getElementById("infoPenggunaAktif").textContent =
+        `${state.pengguna.nama_lengkap} • Peran: ${String(state.pengguna.peran || "").toUpperCase()}`;
+    }
+  </script>
+</body>
+</html>

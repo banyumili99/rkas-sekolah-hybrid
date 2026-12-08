@@ -1,0 +1,10 @@
+{
+  "name": "RKAS Sekolah Hybrid & Asisten AI",
+  "short_name": "RKAS Hybrid",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#f8fafc",
+  "theme_color": "#1d4ed8",
+  "orientation": "portrait-primary",
+  "icons": []
+}
