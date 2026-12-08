@@ -42,7 +42,7 @@
             placeholder="https://script.google.com/macros/s/.../exec"
             class="w-full min-h-[44px] px-3.5 py-2.5 rounded-lg border border-slate-300 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600"
           />
-          <p class="text-xs text-slate-500 mt-1">Tersimpan otomatis di perangkat ini untuk koneksi berikutnya.</p>
+          <p class="text-xs text-slate-500 mt-1">Pastikan berakhiran /exec dan tersimpan otomatis di perangkat ini.</p>
         </div>
 
         <div>
@@ -66,7 +66,7 @@
             id="sandiPengguna"
             type="password"
             required
-            placeholder="Masukkan kata sandi"
+            placeholder="Masukkan kata sandi akun RKAS"
             class="w-full min-h-[44px] px-3.5 py-2.5 rounded-lg border border-slate-300 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600"
           />
         </div>
@@ -553,7 +553,7 @@
       el.className = `px-4 py-3 rounded-xl text-xs sm:text-sm font-medium shadow-md ${warna}`;
       el.textContent = pesan;
       wadah.appendChild(el);
-      setTimeout(() => el.remove(), 4000);
+      setTimeout(() => el.remove(), 4500);
     }
 
     function formatRupiah(angka) {
@@ -565,6 +565,7 @@
       return prefix + "-" + Date.now().toString(36).toUpperCase() + "-" + Math.floor(100 + Math.random() * 900);
     }
 
+    // Komunikasi POST ke Google Apps Script Web App (/exec) dengan penanganan error jelas
     async function panggilAPI(payload) {
       if (!navigator.onLine) {
         throw new Error("Perangkat sedang offline.");
@@ -572,15 +573,36 @@
       if (!state.urlApi) {
         throw new Error("URL Web App Google Apps Script belum diisi.");
       }
-      const res = await fetch(state.urlApi, {
-        method: "POST",
-        headers: { "Content-Type": "text/plain;charset=utf-8" },
-        body: JSON.stringify(Object.assign({ token: state.token }, payload))
-      });
-      if (!res.ok) {
-        throw new Error("Gagal menghubungi server (HTTP " + res.status + ").");
+
+      let res;
+      try {
+        res = await fetch(state.urlApi, {
+          method: "POST",
+          mode: "cors",
+          redirect: "follow",
+          headers: {
+            "Content-Type": "text/plain;charset=utf-8"
+          },
+          body: JSON.stringify(Object.assign({ token: state.token }, payload))
+        });
+      } catch (networkErr) {
+        throw new Error(
+          "Gagal terhubung ke server Apps Script (" +
+          (networkErr && networkErr.message ? networkErr.message : "Failed to fetch") +
+          "). Periksa akses 'Who has access: Anyone' pada deployment dan pastikan ekstensi pemblokir tidak memblokir script.google.com."
+        );
       }
-      return await res.json();
+
+      const teksMentah = await res.text();
+      if (!res.ok) {
+        throw new Error("Server mengembalikan status HTTP " + res.status + ".");
+      }
+
+      try {
+        return JSON.parse(teksMentah);
+      } catch (parseErr) {
+        throw new Error("Respons server bukan JSON valid (kemungkinan butuh izin/login Google pada deployment).");
+      }
     }
 
     function perbaruiStatusKoneksi() {
